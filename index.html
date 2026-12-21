@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الاشتهاء</title>
+<style>
+body{margin:0;font-family:Tahoma,sans-serif;background:#1a1a2e;color:#fff;text-align:center}
+.screen{display:none;min-height:100vh;padding:20px;box-sizing:border-box}
+.active{display:block}
+input{display:block;margin:10px auto;padding:12px;width:80%;border-radius:10px;border:none;font-size:18px}
+button{padding:14px 28px;border:none;border-radius:12px;font-size:18px;cursor:pointer}
+#crave{width:200px;height:200px;border-radius:50%;font-size:26px;background:#555;color:#fff;margin:30px auto;display:block;transition:.3s}
+#crave.on{background:#2ecc71;box-shadow:0 0 40px #2ecc71}
+#story p{font-size:20px;opacity:0;transition:opacity 1s}
+#story p.show{opacity:1}
+#lyric{color:#f1c40f;font-size:26px;min-height:40px;transition:transform .2s}
+.avatar{width:180px;height:180px;margin:auto}
+#alert{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;flex-direction:column;font-size:28px}
+</style>
+</head>
+<body>
+
+<div id="login" class="screen active">
+ <h1>🍃 بوابة الاشتهاء 🥭</h1>
+ <input id="user" placeholder="رمز الدخول">
+ <input id="pass" type="password" placeholder="الباسورد">
+ <button onclick="login()" style="background:#f39c12">ادخل</button>
+ <p id="err"></p>
+</div>
+
+<div id="story" class="screen">
+ <h2 id="lyric"></h2>
+ <p>في يوم من الأيام... ببغداد...</p>
+ <p>خمسة رجال، قلوبهم وحدة، وأنوفهم وحدة.</p>
+ <p>ضربهم اشتهاء قاتل... للتباكو بنكهة المانجا 🥭</p>
+ <p>بس المشكلة... كل واحد يستحي يگول!</p>
+ <p>فاخترعوا هذا الجهاز السري.</p>
+ <p>اضغط إذا اشتهيت... ومحد راح يدري.</p>
+ <p>ومن يشتهي الكل... تدق الساعة. 🔔</p>
+ <button onclick="show('main')" style="background:#2ecc71">فهمت، دخلني</button>
+</div>
+
+<div id="main" class="screen">
+ <div id="avatar" class="avatar"></div>
+ <h2 id="hello"></h2>
+ <button id="crave" onclick="toggleCrave()">مشتهي؟</button>
+ <p id="timer"></p>
+ <button id="travel" onclick="toggleTravel()" style="display:none;background:#3498db">✈️ مسافر</button>
+</div>
+
+<div id="alert"><div>🚨 ترى كلكم هسه مشتهين! 🚨</div><div>تجمعوا فوراً 🍃🥭</div><button onclick="this.parentNode.style.display='none'" style="margin-top:20px">جاي!</button></div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import {getFirestore,doc,setDoc,onSnapshot,collection} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const firebaseConfig = {apiKey:"AIzaSyAG90n6WvHc5pdgNfH1qdvtNGlWujuTMhM",authDomain:"app2-45170.firebaseapp.com",projectId:"app2-45170",storageBucket:"app2-45170.firebasestorage.app",messagingSenderId:"361197750455",appId:"1:361197750455:web:7de619529a06208e8e6532"};
+const db = getFirestore(initializeApp(firebaseConfig));
+
+const USERS = {
+ 'سرمد':{name:'سرمد',pass:'عرموطة',av:'giant'},
+ 'تيسير':{name:'تيسير',pass:'88',av:'old'},
+ 'طه':{name:'طه',pass:'هنقلانة',av:'bald'},
+ 'سياف':{name:'سيف',pass:'رانج روفر',av:'dwarf'},
+ 'اي كيو':{name:'إبراهيم',pass:'1',av:'boss'}
+};
+const WINDOW = 15*60*1000;
+let me=null, state={};
+
+const AV = {
+ old:`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#f1c27d"/><path d="M20 45 Q50 5 80 45" fill="#ddd"/><path d="M30 62 Q50 95 70 62" fill="#eee"/><circle cx="40" cy="48" r="3"/><circle cx="60" cy="48" r="3"/></svg>`,
+ bald:`<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="32" fill="#e0ac69"/><ellipse cx="42" cy="30" rx="8" ry="4" fill="#fff" opacity=".8"/><circle cx="40" cy="52" r="3"/><circle cx="60" cy="52" r="3"/><path d="M40 68 Q50 75 60 68" stroke="#333" fill="none" stroke-width="2"/></svg>`,
+ dwarf:`<svg viewBox="0 0 100 100"><circle cx="45" cy="55" r="16" fill="#f1c27d"/><path d="M32 60 Q45 85 58 60" fill="#8b4513"/><rect x="40" y="72" width="10" height="18" fill="#556b2f"/><rect x="55" y="40" width="40" height="7" fill="#4b5320"/><polygon points="95,36 95,51 100,43" fill="#333"/></svg>`,
+ giant:`<svg viewBox="0 0 100 100"><rect x="25" y="50" width="50" height="45" rx="15" fill="#5a7d3a"/><circle cx="50" cy="35" r="20" fill="#7a9a4a"/><path d="M38 30 L46 33 M62 30 L54 33" stroke="#000" stroke-width="3"/><rect x="80" y="20" width="5" height="60" fill="#8b4513"/><path d="M85 20 Q100 30 85 42 Z" fill="#aaa"/></svg>`,
+ boss:`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#e0ac69"/><rect x="30" y="42" width="40" height="10" fill="#111"/><path d="M40 66 Q50 72 60 66" stroke="#333" fill="none" stroke-width="2"/><text x="50" y="18" font-size="14" text-anchor="middle">👑</text></svg>`
+};
+
+const LYRICS=['يا زر يا أخضر، ضوّي ضوّي 🟢','الشلة اشتهت، والقلب يغلي 🔥','سرمد بفأسه، دُم دُم دُم 🪓','سيف بالآر بي جي، بُم بُم بُم 💥','طه يلمع، وتيسير يشيب ✨','يلا تجمّعوا، الموعد قريب ⏰','وإبراهيم الذكي، أبو الأفكار 🧠','سوّى التطبيق، وصار المدار 👑'];
+function playIntro(){
+ const ac=new (window.AudioContext||window.webkitAudioContext)();
+ const beat=60/128, t0=ac.currentTime+0.1;
+ function drum(t,f,d,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/3,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);}
+ function tak(t){const b=ac.createBuffer(1,ac.sampleRate*.05,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=.4;s.connect(g).connect(ac.destination);s.start(t);}
+ function note(t,f,d){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);}
+ const melody=[392,440,466,440,392,349,392,440];
+ LYRICS.forEach((line,bar)=>{
+  const b=t0+bar*4*beat;
+  drum(b,120,.3,.9);tak(b+beat);tak(b+1.5*beat);drum(b+2*beat,120,.3,.9);tak(b+3*beat);tak(b+3.5*beat);
+  for(let i=0;i<4;i++)note(b+i*beat,melody[(bar*2+i)%melody.length],beat*.9);
+  if(bar===3){drum(b+2*beat,60,.8,1);drum(b+2.5*beat,60,.8,1);drum(b+3*beat,60,.8,1);}
+  setTimeout(()=>{const el=document.getElementById('lyric');el.textContent=line;el.style.transform='scale(1.15)';setTimeout(()=>el.style.transform='scale(1)',200);},(b-ac.currentTime)*1000);
+ });
+}
+
+window.show = id => {document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');};
+
+window.login = () => {
+ const u=document.getElementById('user').value.trim(), p=document.getElementById('pass').value.trim();
+ if(!USERS[u]||USERS[u].pass!==p){document.getElementById('err').textContent='غلط يا حبيبي 😂';return;}
+ me=USERS[u]; me.id=u;
+ document.getElementById('avatar').innerHTML=AV[me.av];
+ document.getElementById('hello').textContent='هلا '+me.name;
+ if(me.id==='تيسير')document.getElementById('travel').style.display='inline-block';
+ show('story');
+ try{playIntro();}catch(e){}
+ document.querySelectorAll('#story p').forEach((p,i)=>setTimeout(()=>p.classList.add('show'),i*1500));
+ if('Notification' in window)Notification.requestPermission();
+ listen();
+};
+
+window.toggleCrave = async () => {
+ const on = !(state[me.id]?.craving && Date.now()-state[me.id].at<WINDOW);
+ await setDoc(doc(db,'crave',me.id),{craving:on,at:Date.now(),travel:state[me.id]?.travel||false});
+};
+window.toggleTravel = async () => {
+ await setDoc(doc(db,'crave',me.id),{craving:false,at:0,travel:!state[me.id]?.travel});
+};
+
+function listen(){
+ onSnapshot(collection(db,'crave'),snap=>{
+  state={}; snap.forEach(d=>state[d.id]=d.data());
+  render();
+  const active=Object.keys(USERS).filter(k=>!state[k]?.travel);
+  const all=active.every(k=>state[k]?.craving&&Date.now()-state[k].at<WINDOW);
+  if(all&&active.length){
+   document.getElementById('alert').style.display='flex';
+   if('Notification' in window&&Notification.permission==='granted')new Notification('🚨 كلكم مشتهين! تجمعوا 🍃🥭');
+  }
+ });
+}
+
+function render(){
+ const s=state[me.id]||{}; const on=s.craving&&Date.now()-s.at<WINDOW;
+ document.getElementById('crave').classList.toggle('on',on);
+ document.getElementById('crave').textContent=on?'مشتهي 🔥':'مشتهي؟';
+ document.getElementById('timer').textContent=on?'تنطفي بعد '+Math.ceil((WINDOW-(Date.now()-s.at))/60000)+' دقيقة':'';
+ if(me.id==='تيسير')document.getElementById('travel').textContent=s.travel?'🏠 رجعت':'✈️ مسافر';
+}
+setInterval(()=>me&&render(),30000);
+</script>
+</body>
+</html>
